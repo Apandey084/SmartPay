@@ -1,0 +1,179 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  OWNER
+  TENANT
+}
+
+enum TenantStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum PaymentStatus {
+  PENDING
+  PARTIAL
+  VERIFICATION_PENDING
+  PAID
+  OVERDUE
+}
+
+enum RiskTier {
+  LOW_RISK
+  MEDIUM_RISK
+  HIGH_RISK
+}
+
+enum PaymentMethod {
+  UPI
+  UPI_DIRECT
+  BANK_TRANSFER
+  CASH
+}
+
+enum TransactionStatus {
+  SUCCESS
+  FAILED
+}
+
+model User {
+  id             String      @id @default(auto()) @map("_id") @db.ObjectId
+  name           String
+  email          String      @unique
+  phone          String?
+  passwordHash   String
+  role           Role        @default(OWNER)
+  ownerCode      String?     @unique
+  isActive       Boolean     @default(true)
+  upiId          String?
+  upiDisplayName String?
+  panNumber      String?
+  propertyAddress String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  rooms          Room[]
+  tenants        Tenant[]
+  rentCycles     RentCycle[]
+}
+
+model Room {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId   String   @db.ObjectId
+  owner     User     @relation(fields: [ownerId], references: [id])
+  roomNo    String
+  capacity  Int      @default(1)
+  floor     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenants   Tenant[]
+
+  @@unique([ownerId, roomNo])
+}
+
+model Tenant {
+  id               String        @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId          String        @db.ObjectId
+  owner            User          @relation(fields: [ownerId], references: [id])
+  roomId           String?       @db.ObjectId
+  room             Room?         @relation(fields: [roomId], references: [id])
+  userId           String?       @db.ObjectId
+  name             String
+  phone            String
+  email            String?
+  roomNo           String
+  rentAmount       Float
+  dueDateDay       Int
+  billingDay       Int           @default(5)
+  gracePeriodDays  Int           @default(3)
+  lateFeeType      String        @default("FIXED")
+  lateFeeValue     Float         @default(0)
+  securityDeposit  Float         @default(0)
+  leaseStart       DateTime
+  status           TenantStatus  @default(ACTIVE)
+  onboardingStatus String        @default("APPROVED")
+  lifecycleStatus  String        @default("ACTIVE")
+  offboardedAt     DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  rentCycles       RentCycle[]
+  transactions     Transaction[]
+
+  @@index([ownerId])
+  @@index([ownerId, lifecycleStatus])
+  @@index([roomId])
+  @@index([phone])
+  @@index([email])
+}
+
+model RentCycle {
+  id               String            @id @default(auto()) @map("_id") @db.ObjectId
+  tenantId         String            @db.ObjectId
+  tenant           Tenant            @relation(fields: [tenantId], references: [id])
+  ownerId          String            @db.ObjectId
+  owner            User              @relation(fields: [ownerId], references: [id])
+  billingPeriod    String
+  amountDue        Float
+  amountPaid       Float             @default(0)
+  balanceDue       Float             @default(0)
+  lateFeeAmount    Float             @default(0)
+  baseRent         Float?
+  isProRata        Boolean           @default(false)
+  dueDate          DateTime
+  paymentStatus    PaymentStatus     @default(PENDING)
+  riskTier         RiskTier          @default(LOW_RISK)
+  delayProbability Float             @default(0)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  transactions     Transaction[]
+  notificationLogs NotificationLog[]
+
+  @@unique([tenantId, billingPeriod])
+  @@index([ownerId])
+  @@index([ownerId, paymentStatus])
+  @@index([paymentStatus])
+}
+
+model Transaction {
+  id              String            @id @default(auto()) @map("_id") @db.ObjectId
+  rentCycleId     String            @db.ObjectId
+  rentCycle       RentCycle         @relation(fields: [rentCycleId], references: [id])
+  tenantId        String            @db.ObjectId
+  tenant          Tenant            @relation(fields: [tenantId], references: [id])
+  transactionRef  String            @unique
+  utrNumber       String?
+  amount          Float
+  paymentMethod   PaymentMethod
+  status          TransactionStatus @default(SUCCESS)
+  verifiedByOwner Boolean           @default(false)
+  rejectionReason String?
+  notes           String?
+  paidAt          DateTime          @default(now())
+
+  @@index([utrNumber])
+  @@index([rentCycleId])
+  @@index([tenantId])
+}
+
+model NotificationLog {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  rentCycleId String    @db.ObjectId
+  rentCycle   RentCycle @relation(fields: [rentCycleId], references: [id])
+  tenantId    String?   @db.ObjectId
+  channel     String
+  stage       String
+  status      String
+  recipient   String
+  message     String?
+  sentAt      DateTime  @default(now())
+
+  @@index([rentCycleId])
+  @@index([tenantId])
+  @@index([stage])
+}

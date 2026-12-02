@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Lato", system-ui, -apple-system, sans-serif;
+  --bg-cream: #FFF8F2;
+  --bg-linen: #F5EDE0;
+  --text-espresso: #1C1209;
+  --color-gold: #C06B1A;
+  --color-champagne: #E8C98A;
+  --color-forest: #2E5A4E;
+}
+
+body {
+  color: #1C1209;
+  background-color: #FFF8F2;
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: #E8C98A;
+  color: #1C1209;
+}
+
+/* Tabular numbers for financial and numerical precision */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Warm luxury custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #FFF8F2;
+}
+::-webkit-scrollbar-thumb {
+  background: #E8C98A;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #C06B1A;
+}
